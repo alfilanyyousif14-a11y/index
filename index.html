@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي السيارات الأسطورية (لعبة الحروف)</title>
+    <!-- تضمين Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#007bff',
+                        'success-green': '#28a745',
+                        'danger-red': '#dc3545',
+                        'warning-yellow': '#ffc107',
+                        'dark-gray': '#333',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* الخط والاتجاه */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f6;
+            background-image: linear-gradient(135deg, #f4f7f6 0%, #e0e6eb 100%);
+        }
+
+        /* تنسيق خاص للأزرار بعد الإجابة */
+        .choices-area .choice-btn.correct-choice {
+            background-color: var(--success-green) !important;
+            color: white !important;
+            border-color: var(--success-green) !important;
+            animation: pulse-correct 0.5s ease-in-out;
+        }
+
+        .choices-area .choice-btn.incorrect-choice {
+            background-color: var(--danger-red) !important;
+            color: white !important;
+            border-color: var(--danger-red) !important;
+            opacity: 0.8;
+            animation: shake 0.5s;
+        }
+
+        .letter-btn.correct { background-color: #28a745 !important; color: white !important; border-color: #1e7e34 !important; }
+        .letter-btn.incorrect { background-color: #dc3545 !important; color: white !important; border-color: #bd2130 !important; }
+        .letter-btn.skipped { background-color: #ffc107 !important; color: #333 !important; border-color: #d39e00 !important; }
+
+        @keyframes pulse-correct {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="flex justify-center items-center min-h-screen p-4 text-dark-gray">
+
+    <div class="game-container bg-white p-6 md:p-10 rounded-2xl shadow-2xl max-w-4xl w-full mx-auto border border-gray-200">
+        
+        <h1 class="text-3xl md:text-4xl font-extrabold text-primary-blue mb-4">
+            تحدي أساطير السيارات 🏎️
+        </h1>
+        <p class="text-lg text-gray-600 mb-6">
+            إذا كنت من عشاق السيارات، أثبت ذلك! أجب عن $15$ سؤالاً في $120$ ثانية.
+        </p>
+
+        <div class="info-section flex justify-around mb-6 text-xl font-bold p-3 bg-gray-50 rounded-lg shadow-inner">
+            <p>النقاط: <span id="score" class="text-primary-blue">0</span></p>
+            <p>الوقت المتبقي: <span id="timer" class="text-danger-red">120</span> ثانية</p>
+        </div>
+
+        <!-- دائرة الأحرف (الروزيتا) -->
+        <div id="alphabet-circle" class="flex flex-wrap justify-center gap-2 mb-8 p-3 border-b border-gray-200">
+            <!-- سيتم إنشاء الأزرار هنا بواسطة JavaScript -->
+        </div>
+
+        <div id="question-area" class="question-area bg-white p-5 rounded-xl border border-primary-blue shadow-lg">
+            
+            <h2 id="current-letter" class="text-2xl font-bold text-dark-gray mb-3">ابدأ اللعبة!</h2>
+            <p id="question-prompt" class="text-lg text-gray-700 mb-5">اضغط على "بدء التحدي" لبدء الاختبار.</p>
+
+            <!-- خيارات الإجابة -->
+            <div id="choices-area" class="choices-area flex flex-wrap justify-center gap-3 mb-5">
+                <!-- سيتم عرض الخيارات هنا -->
+            </div>
+            
+            <div class="controls flex justify-center space-x-4">
+                <button id="start-button" class="bg-primary-blue hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300 shadow-md transform hover:scale-105">
+                    بدء التحدي 🚀
+                </button>
+                <button id="skip-button" disabled class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-8 rounded-lg transition duration-300 shadow-md disabled:opacity-50">
+                    تخطي ➡️
+                </button>
+            </div>
+        </div>
+
+        <div id="message-area" class="message-area mt-6 min-h-[30px] text-xl font-extrabold text-center">
+            <!-- رسائل اللعبة تظهر هنا -->
+        </div>
+
+    </div>
+
+    <script>
+        // ========================================
+        // منطق اللعبة (JavaScript)
+        // ========================================
+
+        // 1. تعريف بيانات اللعبة (تم توسيعها لتشمل 15 حرفاً)
+        const questions = {
+            'أ': { 
+                prompt: 'سيارة يابانية فاخرة، تُعرف باسم "رولز رويس اليابان" وتنافس البنتلي في الفخامة والراحة؟', 
+                correct: 'تيوتا سنشري',
+                falsy: ['بي أم الفئة السابعة', 'مرسيدس أس كلاس', "لكزس Ls500"] 
+            },
+            'ب': { 
+                prompt: 'سيارة عضلات أمريكية ذات تصميم كلاسيكي قوي ومحرك V8، بدأ إنتاجها في عام 1966؟', 
+                correct: 'شفروليه كامارو',
+                falsy: ['موستنج', 'دودج تشالنجر', 'بوجاتي'] 
+            },
+            'ت': { 
+                prompt: 'سيارة يابانية متوسطة الحجم تشتهر بكونها الأكثر اعتمادية والأطول عمراً من شركة تويوتا؟', 
+                correct: 'كامري', 
+                falsy: ['تسلا', 'ألتيما', 'مرسيدس c300'] 
+            },
+            'ث': { 
+                prompt: 'سيارة سيدان رياضية عائلية، جاءت بنسخة  معدلة من الوكالة؟', 
+                correct: 'أفلون TRD',
+                falsy: ['لكزس es350', 'مكسيما', 'ميني كوبر']
+            },
+            'ج': { 
+                prompt: 'ما هو الطراز الأكثر شهرة وخلوداً لشركة بورش (Porsche) الألمانية، وهو طراز رياضي كلاسيكي بمحرك خلفي؟', 
+                correct: '911', 
+                falsy: ['كايين', 'كايمن', 'باناميرا'] 
+            },
+            'ح': { 
+                prompt: 'أي شركة أمريكية هي المُصنِّع لسيارة (Mustang) الأيقونية؟', 
+                correct: 'فورد', 
+                falsy: ['كرايسلر', 'تيوتا', 'هوندا'] 
+            },
+            'خ': { 
+                prompt: 'ما هو الطراز الرياضي البارز الذي تنتجه شركة أودي (Audi) الألمانية، وغالباً ما يُشار إليه على أنه منافس لطرازات فيراري ولامبورجيني؟', 
+                correct: 'R8', 
+                falsy: ['Q7', 'A4', 'TT'] 
+            },
+            'د': { 
+                prompt: 'سيارة إيطالية رياضية اشتهرت بمحركها V12، وقد شاركت في سباقات الفورمولا 1؟', 
+                correct: 'دي توماسو بانتيرا', 
+                falsy: ['مازيراتي', 'باغاني', 'ألفا روميو'] 
+            },
+            'ر': { 
+                prompt: 'ما هي الشركة التي تنتج سيارة Range Rover الفاخرة المخصصة للطرق الوعرة؟', 
+                correct: 'لاند روفر', 
+                falsy: ['جيب', 'فورد', 'شفروليه'] 
+            },
+            'ز': { 
+                prompt: 'أي سيارة هي أول من قدم محرك بوقود الديزل في سيارة ركاب عام 1936؟', 
+                correct: 'مرسيدس بنز 260D', 
+                falsy: ['بي إم دبليو', 'أودي', 'كاديلاك'] 
+            },
+            'س': { 
+                prompt: 'سيارة يابانية رياضية قديمة، اشتهرت بمحركها الدوار (Rotary Engine)؟', 
+                correct: 'مازدا RX-7', 
+                falsy: ['سوبارو', 'نيسان Z', 'سوزوكي سويفت'] 
+            },
+            'ش': { 
+                prompt: 'سيارة أمريكية ضخمة بيك أب معروفة بالقدرة على سحب الأوزان الثقيلة والتصميم القوي؟', 
+                correct: 'شفروليه سلفرادو', 
+                falsy: ['فورد إكسبيديشن', 'دودج دورانجو', 'تويوتا سيكويا'] 
+            },
+            'ص': { 
+                prompt: 'طراز أيقوني من شركة نيسان، يُعرف بالاسم الحركي "صندوق الأحذية" (Hakosuka)؟', 
+                correct: 'سكايلاين GTR', 
+                falsy: ['باترول', 'تيما', 'ماكسيما'] 
+            },
+            'ط': { 
+                prompt: 'أي سيارة كانت أول من تجاوز سرعة $400$ كم/ساعة في عام $2005$؟', 
+                correct: 'بوجاتي فيرون', 
+                falsy: ['لامبورجيني أفنتادور', 'كوينيجسيج', 'ماكلارين'] 
+            },
+            'ف': { 
+                prompt: 'ما هي الشركة المصنعة التي اشتهرت بعبارة "The Ultimate Driving Machine" (آلة القيادة المطلقة)؟', 
+                correct: 'بي إم دبليو', 
+                falsy: ['فيراري', 'مازدا', 'هوندا'] 
+            }
+        };
+
+        const letters = Object.keys(questions);
+        let currentLetterIndex = 0;
+        let score = 0;
+        let initialTime = 120; // 120 ثانية (دقيقتان)
+        let timeLeft = initialTime; 
+        let timerInterval;
+        let gameActive = false;
+        const letterStates = {}; // undone, correct, incorrect, skipped
+
+        // 2. العناصر الأساسية في الصفحة
+        const alphabetCircle = document.getElementById('alphabet-circle');
+        const currentLetterElement = document.getElementById('current-letter');
+        const questionPromptElement = document.getElementById('question-prompt');
+        const choicesArea = document.getElementById('choices-area');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const startButton = document.getElementById('start-button');
+        const skipButton = document.getElementById('skip-button');
+        const messageArea = document.getElementById('message-area');
+
+        // 3. الدوال الأساسية للعبة
+
+        /** يوزع عناصر المصفوفة عشوائياً */
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        /** إنشاء أزرار الأحرف في الروزيتا */
+        function createAlphabetButtons() {
+            alphabetCircle.innerHTML = '';
+            letters.forEach(letter => {
+                // تصفير حالة كل حرف في البداية
+                letterStates[letter] = 'undone'; 
+                const button = document.createElement('button');
+                button.className = 'letter-btn w-10 h-10 md:w-12 md:h-12 rounded-full font-bold transition duration-200 shadow-md bg-gray-300 text-dark-gray text-lg disabled:opacity-50 disabled:cursor-default';
+                button.id = `btn-${letter}`;
+                button.textContent = letter;
+                button.disabled = true; // معطلة حتى بدء اللعبة
+                alphabetCircle.appendChild(button);
+            });
+        }
+
+        /** تحديث حالة زر الحرف (اللون) */
+        function updateLetterButton(letter, state) {
+            const button = document.getElementById(`btn-${letter}`);
+            if (!button) return;
+
+            // إزالة جميع حالات الألوان قبل إضافة الحالة الجديدة
+            button.classList.remove('correct', 'incorrect', 'skipped');
+            button.classList.add(state);
+            letterStates[letter] = state;
+        }
+
+        /** عرض السؤال الحالي وخياراته */
+        function displayQuestion() {
+            const currentLetter = letters[currentLetterIndex];
+            
+            // تحقق إذا ما كانت جميع الأسئلة قد أجيب عليها
+            if (letters.every(l => letterStates[l] !== 'undone')) {
+                endGame();
+                return;
+            }
+
+            // إذا كان الحرف الحالي تمت الإجابة عليه، ننتقل للحرف التالي
+            if (letterStates[currentLetter] !== 'undone') {
+                nextLetter();
+                return;
+            }
+
+            const qData = questions[currentLetter];
+            currentLetterElement.textContent = `السؤال للحرف: ${currentLetter}`;
+            questionPromptElement.textContent = qData.prompt;
+            messageArea.textContent = '';
+            
+            // جمع الخيارات وتوزيعها عشوائياً
+            let allChoices = [qData.correct, ...qData.falsy];
+            allChoices = shuffle(allChoices);
+
+            choicesArea.innerHTML = '';
+            
+            // إنشاء أزرار الخيارات
+            allChoices.forEach(choice => {
+                const button = document.createElement('button');
+                // تنسيقات Tailwind لأزرار الخيارات
+                button.className = 'choice-btn p-3 md:p-4 border-2 border-primary-blue bg-white text-primary-blue text-lg font-bold rounded-lg cursor-pointer transition duration-300 flex-grow max-w-[48%] hover:bg-primary-blue hover:text-white transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-default shadow-md';
+                button.textContent = choice;
+                button.onclick = () => checkAnswer(choice, qData.correct, button);
+                choicesArea.appendChild(button);
+            });
+
+            // تفعيل زر التخطي
+            skipButton.disabled = false;
+        }
+
+        /** التحقق من الإجابة */
+        function checkAnswer(selectedChoice, correctAnswer, clickedButton) {
+            if (!gameActive) return;
+
+            const currentLetter = letters[currentLetterIndex];
+            const choiceButtons = choicesArea.querySelectorAll('.choice-btn');
+            
+            // تعطيل جميع الخيارات وزر التخطي بعد الاختيار
+            choiceButtons.forEach(btn => btn.disabled = true);
+            skipButton.disabled = true;
+
+            if (selectedChoice === correctAnswer) {
+                score += 10;
+                scoreElement.textContent = score;
+                updateLetterButton(currentLetter, 'correct');
+                messageArea.textContent = 'إجابة صحيحة! 🎉 استعد للسؤال التالي...';
+            } else {
+                updateLetterButton(currentLetter, 'incorrect');
+                messageArea.textContent = `إجابة خاطئة! ❌ الإجابة الصحيحة هي: ${correctAnswer}.`;
+            }
+            
+            // تمييز الخيارات الصحيحة والخطأ باللون
+            choiceButtons.forEach(btn => {
+                if (btn.textContent === correctAnswer) {
+                    btn.classList.add('correct-choice');
+                } else if (btn.textContent === selectedChoice) {
+                    btn.classList.add('incorrect-choice');
+                }
+            });
+
+            // الانتقال بعد تأخير قصير لرؤية النتيجة
+            setTimeout(nextLetter, 2500);
+        }
+
+        /** الانتقال إلى السؤال التالي الذي لم يتم الإجابة عليه */
+        function nextLetter() {
+            if (!gameActive) return;
+
+            let attempts = 0;
+            
+            // البحث عن الحرف التالي الذي حالته 'undone'
+            do {
+                currentLetterIndex = (currentLetterIndex + 1) % letters.length;
+                attempts++;
+                if (attempts > letters.length) {
+                    // جميع الأحرف تمت الإجابة عليها
+                    endGame();
+                    return;
+                }
+            } while (letterStates[letters[currentLetterIndex]] !== 'undone');
+            
+            displayQuestion();
+        }
+
+        /** تخطي السؤال الحالي */
+        function skipLetter() {
+            if (!gameActive) return;
+
+            const currentLetter = letters[currentLetterIndex];
+            updateLetterButton(currentLetter, 'skipped');
+            messageArea.textContent = 'تم التخطي. ننتقل إلى السؤال التالي.';
+            
+            // تعطيل الخيارات وزر التخطي
+            choicesArea.querySelectorAll('.choice-btn').forEach(btn => btn.disabled = true);
+            skipButton.disabled = true;
+            
+            // الانتقال بعد تأخير قصير
+            setTimeout(nextLetter, 1500);
+        }
+
+        /** بدء اللعبة وتصفير العدادات */
+        function startGame() {
+            if (gameActive) return;
+            
+            gameActive = true;
+            score = 0;
+            timeLeft = initialTime;
+            currentLetterIndex = 0;
+            
+            scoreElement.textContent = score;
+            timerElement.textContent = timeLeft;
+            startButton.disabled = true;
+            
+            createAlphabetButtons(); // إعادة إنشاء وتصفير حالات الأحرف
+            
+            startTimer();
+            displayQuestion(); // عرض أول سؤال
+        }
+
+        /** تشغيل مؤقت العد التنازلي */
+        function startTimer() {
+            clearInterval(timerInterval); // التأكد من إيقاف أي مؤقت سابق
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerElement.textContent = timeLeft;
+
+                if (timeLeft <= 10) {
+                    timerElement.classList.add('text-danger-red', 'animate-pulse');
+                } else {
+                     timerElement.classList.remove('text-danger-red', 'animate-pulse');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        /** إنهاء اللعبة وعرض النتائج */
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            timerElement.classList.remove('text-danger-red', 'animate-pulse');
+            
+            // تعطيل جميع الأزرار والحقول
+            choicesArea.innerHTML = '';
+            skipButton.disabled = true;
+            
+            letters.forEach(letter => {
+                const btn = document.getElementById(`btn-${letter}`);
+                if(btn) btn.disabled = true;
+            });
+
+            const totalQuestions = letters.length;
+            const correctCount = letters.filter(l => letterStates[l] === 'correct').length;
+            const incorrectCount = letters.filter(l => letterStates[l] === 'incorrect').length;
+            const skippedCount = letters.filter(l => letterStates[l] === 'skipped').length;
+            
+            let finalMessage = `نتيجتك النهائية هي: ${score} نقطة. أجبت على ${correctCount} سؤال صحيح.`;
+
+            if (correctCount === totalQuestions) {
+                currentLetterElement.textContent = 'بطل التحدي! 🏆';
+                finalMessage = `كفو! لقد حصلت على الدرجة النهائية ${score} نقطة! أثبتت أنك خبير.`;
+            } else if (score > totalQuestions * 5) {
+                currentLetterElement.textContent = 'نتيجة ممتازة! 👍';
+            } else {
+                currentLetterElement.textContent = 'حاول مرة أخرى! 🤔';
+            }
+
+            questionPromptElement.textContent = finalMessage;
+            messageArea.textContent = 'اضغط "بدء التحدي" للعب مجدداً.';
+            startButton.disabled = false;
+        }
+
+        // 4. ربط الأزرار بالدوال
+        startButton.addEventListener('click', startGame);
+        skipButton.addEventListener('click', skipLetter);
+
+        // 5. تهيئة اللعبة عند تحميل الصفحة
+        window.onload = () => {
+            createAlphabetButtons();
+            timerElement.textContent = initialTime;
+        };
+    </script>
+</body>
+</html>
